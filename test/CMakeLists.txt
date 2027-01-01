@@ -1,16 +1,17 @@
-cmake_minimum_required(VERSION 3.6)
-project(argparse_tests)
+cmake_minimum_required(VERSION 3.30)
+project(argparse_tests LANGUAGES C CXX)
 
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/StrictWarnings.cmake")
 if(MSVC)
-  # Force to always compile with W4
-  if(CMAKE_CXX_FLAGS MATCHES "/W[0-4]")
-    string(REGEX REPLACE "/W[0-4]" "/W4" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W4")
-  endif()
-elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
-  # Update if necessary
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wno-long-long -Wpedantic -Wsign-conversion -Wshadow -Wconversion -Werror -Wextra")
+  # Vendored doctest.hpp specializes std::tuple, which MSVC reports as C5285.
+  add_compile_options(/wd5285)
 endif()
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -66,7 +67,9 @@ set_source_files_properties(main.cpp
 ADD_EXECUTABLE(ARGPARSE_TESTS ${ARGPARSE_TEST_SOURCES})
 INCLUDE_DIRECTORIES("../include" ".")
 set_target_properties(ARGPARSE_TESTS PROPERTIES OUTPUT_NAME tests)
-set_property(TARGET ARGPARSE_TESTS PROPERTY CXX_STANDARD 17)
+set_property(TARGET ARGPARSE_TESTS PROPERTY CXX_STANDARD 26)
+set_property(TARGET ARGPARSE_TESTS PROPERTY CXX_STANDARD_REQUIRED ON)
+set_property(TARGET ARGPARSE_TESTS PROPERTY CXX_EXTENSIONS OFF)
 
 # Set ${PROJECT_NAME} as the startup project
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ARGPARSE_TESTS)

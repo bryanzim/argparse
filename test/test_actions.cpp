@@ -1,202 +1,239 @@
 #ifdef WITH_MODULE
 import argparse;
 #else
-#include <argparse/argparse.hpp>
+#include "argparse/argparse.hpp"
 #endif
+
 #include <doctest.hpp>
 
 using doctest::test_suite;
 
 TEST_CASE("Users can use default value inside actions" *
-          test_suite("actions")) {
-  argparse::ArgumentParser program("test");
-  program.add_argument("input").default_value("bar").action(
-      [=](const std::string &value) {
-        static const std::vector<std::string> choices = {"foo", "bar", "baz"};
-        if (std::find(choices.begin(), choices.end(), value) != choices.end()) {
-          return value;
-        }
-        return std::string{"bar"};
-      });
+          test_suite("actions"))
+{
+    argparse::ArgumentParser program("test");
+    program.add_argument("input").default_value("bar").action(
+        [=](const std::string& value) {
+            static const std::vector<std::string> choices{ "foo", "bar", "baz" };
+            if (std::find(choices.begin(), choices.end(), value) != choices.end())
+            {
+                return value;
+            }
+            return std::string{ "bar" };
+        });
 
-  program.parse_args({"test", "fez"});
-  REQUIRE(program.get("input") == "bar");
+    program.parse_args({ "test", "fez" });
+    REQUIRE(program.get("input") == "bar");
 }
 
-TEST_CASE("Users can add actions that return nothing" * test_suite("actions")) {
-  argparse::ArgumentParser program("test");
-  bool pressed = false;
-  auto &arg = program.add_argument("button").action(
-      [&](const std::string &) mutable { pressed = true; });
+TEST_CASE("Users can add actions that return nothing" * test_suite("actions"))
+{
+    argparse::ArgumentParser program("test");
+    bool pressed{ false };
+    auto& arg{ program.add_argument("button").action(
+        [&](const std::string&) mutable { pressed = true; }) };
 
-  REQUIRE_FALSE(pressed);
+    REQUIRE_FALSE(pressed);
 
-  SUBCASE("action performed") {
-    program.parse_args({"test", "ignored"});
-    REQUIRE(pressed);
-  }
+    SUBCASE("action performed")
+    {
+        program.parse_args({ "test", "ignored" });
+        REQUIRE(pressed);
+    }
 
-  SUBCASE("action performed and nothing overrides the default value") {
-    arg.default_value(42);
+    SUBCASE("action performed and nothing overrides the default value")
+    {
+        arg.default_value(42);
 
-    program.parse_args({"test", "ignored"});
-    REQUIRE(pressed);
-    REQUIRE(program.get<int>("button") == 42);
-  }
+        program.parse_args({ "test", "ignored" });
+        REQUIRE(pressed);
+        REQUIRE(program.get<int>("button") == 42);
+    }
 }
 
-class Image {
+class Image
+{
 public:
-  int w = 0, h = 0;
+    int w{ 0 };
+    int h{ 0 };
 
-  void resize(std::string_view geometry) {
-    std::stringstream s;
-    s << geometry;
-    s >> w;
-    s.ignore();
-    s >> h;
-  }
+    void resize(std::string_view geometry)
+    {
+        std::stringstream s;
+        s << geometry;
+        s >> w;
+        s.ignore();
+        s >> h;
+    }
 
-  static auto create(int w, int h, std::string_view format) -> Image {
-    auto factor = [=] {
-      if (format == "720p")
-        return std::min(1280. / w, 720. / h);
-      else if (format == "1080p")
-        return std::min(1920. / w, 1080. / h);
-      else
-        return 1.;
-    }();
+    static auto create(int w, int h, std::string_view format) -> Image
+    {
+        const auto factor{ [=] {
+            if (format == "720p")
+            {
+                return std::min(1280. / w, 720. / h);
+            }
+            else if (format == "1080p")
+            {
+                return std::min(1920. / w, 1080. / h);
+            }
+            else
+            {
+                return 1.;
+            }
+        }() };
 
-    return {static_cast<int>(w * factor), static_cast<int>(h * factor)};
-  }
+        return { static_cast<int>(w * factor), static_cast<int>(h * factor) };
+    }
 };
 
-TEST_CASE("Users can bind arguments to actions" * test_suite("actions")) {
-  argparse::ArgumentParser program("test");
+TEST_CASE("Users can bind arguments to actions" * test_suite("actions"))
+{
+    argparse::ArgumentParser program("test");
 
-  GIVEN("an default initialized object bounded by reference") {
-    Image img;
-    program.add_argument("--size").action(&Image::resize, std::ref(img));
+    GIVEN("an default initialized object bounded by reference")
+    {
+        Image img{};
+        program.add_argument("--size").action(&Image::resize, std::ref(img));
 
-    WHEN("provided no command-line arguments") {
-      program.parse_args({"test"});
+        WHEN("provided no command-line arguments")
+        {
+            program.parse_args({ "test" });
 
-      THEN("the object is not updated") {
-        REQUIRE(img.w == 0);
-        REQUIRE(img.h == 0);
-      }
+            THEN("the object is not updated")
+            {
+                REQUIRE(img.w == 0);
+                REQUIRE(img.h == 0);
+            }
+        }
+
+        WHEN("provided command-line arguments")
+        {
+            program.parse_args({ "test", "--size", "320x98" });
+
+            THEN("the object is updated accordingly")
+            {
+                REQUIRE(img.w == 320);
+                REQUIRE(img.h == 98);
+            }
+        }
     }
 
-    WHEN("provided command-line arguments") {
-      program.parse_args({"test", "--size", "320x98"});
+    GIVEN("a command-line option waiting for the last argument in its action")
+    {
+        program.add_argument("format").action(Image::create, 400, 300);
 
-      THEN("the object is updated accordingly") {
-        REQUIRE(img.w == 320);
-        REQUIRE(img.h == 98);
-      }
+        WHEN("provided such an argument")
+        {
+            program.parse_args({ "test", "720p" });
+
+            THEN("the option object is created as if providing all arguments")
+            {
+                const auto img{ program.get<Image>("format") };
+
+                REQUIRE(img.w == 960);
+                REQUIRE(img.h == 720);
+            }
+        }
+
+        WHEN("provided a different argument")
+        {
+            program.parse_args({ "test", "1080p" });
+
+            THEN("a different option object is created")
+            {
+                const auto img{ program.get<Image>("format") };
+
+                REQUIRE(img.w == 1440);
+                REQUIRE(img.h == 1080);
+            }
+        }
     }
-  }
-
-  GIVEN("a command-line option waiting for the last argument in its action") {
-    program.add_argument("format").action(Image::create, 400, 300);
-
-    WHEN("provided such an argument") {
-      program.parse_args({"test", "720p"});
-
-      THEN("the option object is created as if providing all arguments") {
-        auto img = program.get<Image>("format");
-
-        REQUIRE(img.w == 960);
-        REQUIRE(img.h == 720);
-      }
-    }
-
-    WHEN("provided a different argument") {
-      program.parse_args({"test", "1080p"});
-
-      THEN("a different option object is created") {
-        auto img = program.get<Image>("format");
-
-        REQUIRE(img.w == 1440);
-        REQUIRE(img.h == 1080);
-      }
-    }
-  }
 }
 
 TEST_CASE("Users can use actions on nargs=ANY arguments" *
-          test_suite("actions")) {
-  argparse::ArgumentParser program("sum");
+          test_suite("actions"))
+{
+    argparse::ArgumentParser program("sum");
 
-  int result = 0;
-  program.add_argument("all")
-      .nargs(argparse::nargs_pattern::any)
-      .action(
-          [](int &sum, std::string const &value) { sum += std::stoi(value); },
-          std::ref(result));
+    int result{ 0 };
+    program.add_argument("all")
+        .nargs(argparse::nargs_pattern::any)
+        .action(
+            [](int& sum, const std::string& value) { sum += std::stoi(value); },
+            std::ref(result));
 
-  program.parse_args({"sum", "42", "100", "-3", "-20"});
-  REQUIRE(result == 119);
+    program.parse_args({ "sum", "42", "100", "-3", "-20" });
+    REQUIRE(result == 119);
 }
 
 TEST_CASE("Users can use actions on remaining arguments" *
-          test_suite("actions")) {
-  argparse::ArgumentParser program("concat");
+          test_suite("actions"))
+{
+    argparse::ArgumentParser program("concat");
 
-  std::string result = "";
-  program.add_argument("all").remaining().action(
-      [](std::string &sum, const std::string &value) { sum += value; },
-      std::ref(result));
+    std::string result{ "" };
+    program.add_argument("all").remaining().action(
+        [](std::string& sum, const std::string& value) { sum += value; },
+        std::ref(result));
 
-  program.parse_args({"concat", "a", "-b", "-c", "--d"});
-  REQUIRE(result == "a-b-c--d");
+    program.parse_args({ "concat", "a", "-b", "-c", "--d" });
+    REQUIRE(result == "a-b-c--d");
 }
 
 TEST_CASE("Users can run actions on parameterless optional arguments" *
-          test_suite("actions")) {
-  argparse::ArgumentParser program("test");
+          test_suite("actions"))
+{
+    argparse::ArgumentParser program("test");
 
-  GIVEN("a flag argument with a counting action") {
-    int count = 0;
-    program.add_argument("-V", "--verbose")
-        .action([&](const auto &) { ++count; })
-        .append()
-        .default_value(false)
-        .implicit_value(true)
-        .nargs(0);
+    GIVEN("a flag argument with a counting action")
+    {
+        int count{ 0 };
+        program.add_argument("-V", "--verbose")
+            .action([&](const auto&) { ++count; })
+            .append()
+            .default_value(false)
+            .implicit_value(true)
+            .nargs(0);
 
-    WHEN("the flag is repeated") {
-      program.parse_args({"test", "-VVVV"});
+        WHEN("the flag is repeated")
+        {
+            program.parse_args({ "test", "-VVVV" });
 
-      THEN("the count increments once per use") {
-        REQUIRE(program.get<bool>("-V"));
-        REQUIRE(count == 4);
-      }
+            THEN("the count increments once per use")
+            {
+                REQUIRE(program.get<bool>("-V"));
+                REQUIRE(count == 4);
+            }
+        }
     }
-  }
 }
 
 TEST_CASE("Users can add multiple actions and they are all run" *
-          test_suite("actions")) {
-  argparse::ArgumentParser program("test");
+          test_suite("actions"))
+{
+    argparse::ArgumentParser program("test");
 
-  GIVEN("a flag argument with two counting actions") {
-    int count = 0;
-    program.add_argument("-V", "--verbose")
-        .action([&](const auto &) { ++count; })
-        .action([&](const auto &) { ++count; })
-        .append()
-        .default_value(false)
-        .implicit_value(true)
-        .nargs(0);
+    GIVEN("a flag argument with two counting actions")
+    {
+        int count{ 0 };
+        program.add_argument("-V", "--verbose")
+            .action([&](const auto&) { ++count; })
+            .action([&](const auto&) { ++count; })
+            .append()
+            .default_value(false)
+            .implicit_value(true)
+            .nargs(0);
 
-    WHEN("the flag is parsed") {
-      program.parse_args({"test", "-V"});
+        WHEN("the flag is parsed")
+        {
+            program.parse_args({ "test", "-V" });
 
-      THEN("the count increments twice") {
-        REQUIRE(program.get<bool>("-V"));
-        REQUIRE(count == 2);
-      }
+            THEN("the count increments twice")
+            {
+                REQUIRE(program.get<bool>("-V"));
+                REQUIRE(count == 2);
+            }
+        }
     }
-  }
 }
