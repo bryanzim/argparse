@@ -1,5 +1,12 @@
-cmake_minimum_required(VERSION 3.6)
-project(argparse_samples)
+cmake_minimum_required(VERSION 3.30)
+project(argparse_samples LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
   # Force to always compile with W4
@@ -26,7 +33,9 @@ function(add_sample NAME)
   ADD_EXECUTABLE(ARGPARSE_SAMPLE_${NAME} ${NAME}.cpp)
   INCLUDE_DIRECTORIES("../include" ".")
   set_target_properties(ARGPARSE_SAMPLE_${NAME} PROPERTIES OUTPUT_NAME ${NAME})
-  set_property(TARGET ARGPARSE_SAMPLE_${NAME} PROPERTY CXX_STANDARD 17)
+  set_property(TARGET ARGPARSE_SAMPLE_${NAME} PROPERTY CXX_STANDARD 26)
+  set_property(TARGET ARGPARSE_SAMPLE_${NAME} PROPERTY CXX_STANDARD_REQUIRED ON)
+  set_property(TARGET ARGPARSE_SAMPLE_${NAME} PROPERTY CXX_EXTENSIONS OFF)
 endfunction()
 
 add_sample(positional_argument)
