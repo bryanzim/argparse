@@ -4,6 +4,8 @@ import argparse;
 #include "argparse/argparse.hpp"
 #endif
 
+#include "test_utility.hpp"
+
 #include <doctest.hpp>
 
 #include <cmath>
@@ -239,8 +241,10 @@ TEST_CASE("Parse remaining arguments deemed positional" *
             THEN("the program accepts it but gets nothing")
             {
                 REQUIRE_NOTHROW(program.parse_args({ "test" }));
-                REQUIRE_THROWS_AS(program.get<std::vector<std::string>>("input"),
-                                  std::logic_error);
+                REQUIRE_THROWS_AS(
+                    testutility::consume_result(
+                        program.get<std::vector<std::string>>("input")),
+                    std::logic_error);
             }
         }
 
@@ -267,7 +271,8 @@ TEST_CASE("Parse remaining arguments deemed positional" *
 
             THEN("the optional argument is deemed remaining")
             {
-                REQUIRE_THROWS_AS(program.get("-o"), std::logic_error);
+                REQUIRE_THROWS_AS(testutility::consume_result(program.get("-o")),
+                                  std::logic_error);
 
                 auto inputs{ program.get<std::vector<std::string>>("input") };
                 REQUIRE(inputs.size() == 5);

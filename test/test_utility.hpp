@@ -2,6 +2,7 @@
 #define ARGPARSE_TEST_UTILITY_HPP
 
 #include <list>
+#include <utility>
 
 namespace testutility
 {
@@ -16,6 +17,12 @@ namespace testutility
             return *tIterator;
         }
         return T{};
+    }
+
+    // Use a nodiscard result so throw assertions can call getters without discarding it.
+    template <typename T>
+    constexpr void consume_result([[maybe_unused]] T&& result)
+    {
     }
 }
 

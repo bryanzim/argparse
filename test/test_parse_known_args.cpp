@@ -4,6 +4,8 @@ import argparse;
 #include "argparse/argparse.hpp"
 #endif
 
+#include "test_utility.hpp"
+
 #include <doctest.hpp>
 
 #include <array>
@@ -86,8 +88,8 @@ TEST_CASE("Subcommand errors still propagate when parent has unknown arguments" 
     argparse::ArgumentParser program("test"), command("run");
     command.add_argument("--count").scan<'i', int>();
     program.add_subparser(command);
-    REQUIRE_THROWS_AS(program.parse_known_args(
-                          { "test", "--unknown", "run", "--count", "invalid" }),
+    REQUIRE_THROWS_AS(testutility::consume_result(program.parse_known_args(
+                          { "test", "--unknown", "run", "--count", "invalid" })),
                       std::invalid_argument);
 }
 
@@ -224,7 +226,7 @@ TEST_CASE("Parse known arguments rejects conflicting mutually exclusive flags" *
             group.add_argument("--second").flag();
 
             REQUIRE_THROWS_WITH_AS(
-                program.parse_known_args(arguments),
+                testutility::consume_result(program.parse_known_args(arguments)),
                 "Argument '--second' not allowed with '--first'", std::runtime_error);
         }
     }
@@ -241,14 +243,15 @@ TEST_CASE("Parse known arguments requires an explicitly used group member" *
     SUBCASE("No arguments")
     {
         REQUIRE_THROWS_WITH_AS(
-            program.parse_known_args({ "test" }),
+            testutility::consume_result(program.parse_known_args({ "test" })),
             "One of the arguments '--first' or '--second' is required",
             std::runtime_error);
     }
     SUBCASE("Unknown arguments do not satisfy the required group")
     {
         REQUIRE_THROWS_WITH_AS(
-            program.parse_known_args({ "test", "--unknown", "value" }),
+            testutility::consume_result(
+                program.parse_known_args({ "test", "--unknown", "value" })),
             "One of the arguments '--first' or '--second' is required",
             std::runtime_error);
     }
@@ -309,14 +312,16 @@ TEST_CASE("Parse known arguments validates every mutually exclusive group" *
     SUBCASE("Missing member of the second group")
     {
         REQUIRE_THROWS_WITH_AS(
-            program.parse_known_args({ "test", "--first" }),
+            testutility::consume_result(
+                program.parse_known_args({ "test", "--first" })),
             "One of the arguments '--third' or '--fourth' is required",
             std::runtime_error);
     }
     SUBCASE("Conflicting members of the second group")
     {
         REQUIRE_THROWS_WITH_AS(
-            program.parse_known_args({ "test", "--first", "--third", "--fourth" }),
+            testutility::consume_result(program.parse_known_args(
+                { "test", "--first", "--third", "--fourth" })),
             "Argument '--fourth' not allowed with '--third'", std::runtime_error);
     }
     SUBCASE("One member of each group")
@@ -340,7 +345,8 @@ TEST_CASE("Parse known argc argv validates mutually exclusive groups" *
     const std::array arguments{ "test", "--first", "--second" };
 
     REQUIRE_THROWS_WITH_AS(
-        program.parse_known_args(static_cast<int>(arguments.size()), arguments.data()),
+        testutility::consume_result(program.parse_known_args(
+            static_cast<int>(arguments.size()), arguments.data())),
         "Argument '--second' not allowed with '--first'", std::runtime_error);
 }
 
@@ -354,6 +360,7 @@ TEST_CASE("Parse known arguments validates individual arguments before groups" *
     group.add_argument("--second").flag();
 
     REQUIRE_THROWS_WITH_AS(
-        program.parse_known_args({ "test", "--first", "--second" }),
+        testutility::consume_result(
+            program.parse_known_args({ "test", "--first", "--second" })),
         "--required: required.", std::runtime_error);
 }

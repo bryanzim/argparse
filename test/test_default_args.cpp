@@ -4,6 +4,8 @@ import argparse;
 #include "argparse/argparse.hpp"
 #endif
 
+#include "test_utility.hpp"
+
 #include <doctest.hpp>
 
 #include <iostream>
@@ -25,8 +27,10 @@ TEST_CASE("Do not include default arguments" * test_suite("default_args"))
     argparse::ArgumentParser parser("test", "1.0",
                                     argparse::default_arguments::none);
     parser.parse_args({ "test" });
-    REQUIRE_THROWS_AS(parser.get("--help"), std::logic_error);
-    REQUIRE_THROWS_AS(parser.get("--version"), std::logic_error);
+    REQUIRE_THROWS_AS(testutility::consume_result(parser.get("--help")),
+                      std::logic_error);
+    REQUIRE_THROWS_AS(testutility::consume_result(parser.get("--version")),
+                      std::logic_error);
 }
 
 TEST_CASE("Do not exit on default arguments" * test_suite("default_args"))
